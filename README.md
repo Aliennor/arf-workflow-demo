@@ -1,41 +1,27 @@
-# ARF Workflow Demo
+# ARF · Self-hosted LLM Platform
 
-An independent portfolio demonstration of workflow automation patterns from Kaan Baturalp Coşdan’s experience supporting internal AI tooling. The scenario is a fictional building-services intake. The demo uses original code, invented records, and simple deterministic rules.
+ARF is an internal platform that gives teams access to locally hosted language models. It brings together model serving, a shared inference gateway, document-backed assistants, workflow automation, and tracing.
 
-**[Open the interactive demo](https://aliennor.github.io/arf-workflow-demo/)**
+**[Read the public case study](https://aliennor.github.io/arf-workflow-demo/)**
 
-## What this demonstrates
+## What the platform supports
 
-A service team receives a request and needs enough information to route it to the right person. The demo turns the request into a work order with a service category, dispatch team, and suggested next step. A reviewer can inspect the result before downloading it.
-
-The demo illustrates three design choices relevant to internal AI tools. Validate fields before calling a connector, resume from completed steps after a temporary failure, and keep a person in control of the final output. The public workflow was built from scratch for the portfolio. It illustrates these patterns without depending on the original ARF infrastructure.
-
-### Workflow at a glance
-
-| Stage | What to look for |
+| Capability | Components |
 |---|---|
-| Intake and validation | A missing postcode stops the run and explains what to fix. |
-| Service lookup | The sample catalog maps the service category to a dispatch team. A simulated timeout lets you resume from validation. |
-| Draft and review | The work order shows the request, routing decision, and next step. Approval enables the local download. |
+| Model access | Locally hosted model endpoints and the LiteLLM gateway |
+| User tools | Open WebUI for chat and a customized Cline extension for coding assistance |
+| Document-backed assistants | RAGFlow for retrieval-augmented generation |
+| Workflow integration | n8n for connecting model calls and application steps |
+| Operations | Langfuse for tracing and Docker Compose for service deployment |
 
-## Walk through the workflow
+## Contribution
 
-1. **Complete request.** Run the workflow to check fields, look up a service category, and assemble a draft work order. Review the draft, approve it locally, then download it.
-2. **Missing postcode.** See which field blocks the workflow. Correct it in the form and rerun the request.
-3. **Connector interruption.** Resume from the saved checkpoint after a simulated service lookup failure. The trace shows each stage, including the attempt to resume.
+As a DevOps and MLOps engineer, I helped build and maintain the internal AI stack on Docker Compose. I built and served a customized Cline extension backed by local models. The stack also supported document-backed assistants and workflow automation.
 
-The browser models human review and failure recovery with an in-memory checkpoint. It makes no network requests when processing a request. Reloading starts a new session. The demo runs without a model, API keys, or a backend.
+## Public edition
 
-## Run locally
+This repository contains the portfolio case study. The diagram is conceptual. The example request and its trace are illustrative. The private platform repository contains the deployment code and operational documentation.
 
-Open `docs/index.html` in a browser. For local HTTP, run `python3 -m http.server 8000 --directory docs` and open [localhost:8000](http://127.0.0.1:8000).
+Open `docs/index.html` to view the case study locally.
 
-## Verify
-
-```sh
-node --test workflow.test.js
-```
-
-The tests cover validation, stage order, recovery, approval, and export.
-
-[Jobdesk](https://aliennor.github.io/jobdesk/) shows a related end-to-end automation workflow with a local Python application.
+[Related project: Jobdesk](https://aliennor.github.io/jobdesk/)

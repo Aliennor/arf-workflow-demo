@@ -3,83 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ARF Workflow Demo</title>
-  <meta name="description" content="An interactive portfolio demo of a reviewable service request workflow.">
+  <meta name="description" content="ARF, a self-hosted language model platform. Portfolio case study by Kaan Baturalp Coşdan.">
+  <title>ARF · Self-hosted LLM Platform</title>
   <link rel="stylesheet" href="style.css">
-  <script src="workflow.js" defer></script>
-  <script src="app.js" defer></script>
 </head>
 <body>
   <header class="masthead">
     <div class="frame masthead-content">
-      <a class="brand" href="./">ARF <span>Workflow Demo</span></a>
-      <nav aria-label="Project links"><a href="https://github.com/Aliennor/arf-workflow-demo">Source</a><a href="https://aliennor.github.io/jobdesk/">Jobdesk</a></nav>
+      <a class="brand" href="./">ARF <span>Platform case study</span></a>
+      <nav aria-label="Project links"><a href="#architecture">Architecture</a><a href="https://github.com/Aliennor/arf-workflow-demo">GitHub</a></nav>
     </div>
   </header>
   <main class="frame">
-    <div class="intro">
-      <h1>From service request<br>to reviewed work order.</h1>
-      <p>Run a fictional building-services request through intake checks, a service catalog, and human review.</p>
-    </div>
-    <div class="workspace">
-      <form class="intake" id="intake">
-        <h2>Service request</h2>
-        <label for="scenario">Sample scenario</label>
-        <select id="scenario">
-          <option value="complete">Complete request</option>
-          <option value="missing">Missing postcode</option>
-          <option value="interrupt">Connector interruption</option>
-        </select>
-        <label for="requester">Requester or site</label>
-        <input id="requester" name="requester" maxlength="100">
-        <div class="fields">
-          <div>
-            <label for="postcode">Postcode</label>
-            <input id="postcode" name="postcode" inputmode="numeric" maxlength="5">
-          </div>
-          <div>
-            <label for="category">Service category</label>
-            <select id="category" name="category">
-              <option>Heating and hot water</option>
-              <option>Electrical maintenance</option>
-            </select>
-          </div>
-        </div>
-        <label for="issue">What needs attention?</label>
-        <textarea id="issue" name="issue" rows="3" maxlength="600"></textarea>
-        <button type="submit" class="primary">Run workflow</button>
-      </form>
-      <section class="review" aria-labelledby="review-heading">
-        <div class="review-heading"><h2 id="review-heading">Work order</h2><span id="status" role="status">Ready to run</span></div>
-        <p id="message">Run the sample to see the service assignment and draft.</p>
-        <article class="draft" id="draft" hidden>
-          <h3 id="service"></h3>
-          <dl><div><dt>Site</dt><dd id="site"></dd></div><div><dt>Assign to</dt><dd id="team"></dd></div></dl>
-          <p id="problem"></p>
-          <p id="next"></p>
-        </article>
-        <div class="actions">
-          <button type="button" class="secondary" id="resume" hidden>Resume from checkpoint</button>
-          <button type="button" class="primary" id="approve" hidden>Approve draft</button>
-          <button type="button" class="secondary" id="download" hidden>Download work order</button>
-        </div>
-        <section class="trace" aria-labelledby="trace-heading">
-          <h3 id="trace-heading">Run trace</h3>
-          <p id="trace-empty">Activity will appear here after you run the workflow.</p>
-          <ol id="steps"></ol>
-        </section>
-      </section>
-    </div>
-    <details class="guide">
-      <summary>What this demo demonstrates</summary>
-      <ol>
-        <li><strong>Validate inputs.</strong> A missing postcode stops the run and tells you what to fix.</li>
-        <li><strong>Resume after a failure.</strong> The interruption scenario lets you retry the service lookup without repeating validation.</li>
-        <li><strong>Review the output.</strong> Check the routing and next step, then approve the draft to download it.</li>
+    <header class="intro">
+      <h1>Self-hosted<br>LLM platform</h1>
+      <p>ARF brings local model serving, document-backed assistants, and workflow automation together so internal teams can use language models in their own environment.</p>
+    </header>
+
+    <section class="architecture" id="architecture" aria-labelledby="architecture-title">
+      <h2 id="architecture-title">Conceptual architecture</h2>
+      <ol class="pipeline">
+        <li><div><h3>Clients</h3><p>Open WebUI for chat. A customized Cline extension for coding assistance.</p></div></li>
+        <li><div><h3>Model gateway</h3><p>LiteLLM provides a common API for model requests.</p></div></li>
+        <li><div><h3>Local inference</h3><p>Self-hosted model endpoints generate the response inside the deployment environment.</p></div></li>
       </ol>
-      <p>This independently built portfolio demo illustrates patterns from internal AI tooling. The service catalog and requests are fictional, and the workflow runs on browser-based rules.</p>
-    </details>
-    <footer>Portfolio demo by Kaan Baturalp Coşdan. Uses fictional data and deterministic rules.</footer>
+      <dl class="services">
+        <div><dt>RAGFlow</dt><dd>Retrieves document excerpts to ground answers in relevant context.</dd></div>
+        <div><dt>n8n</dt><dd>Connects model calls with other steps in an automated workflow.</dd></div>
+        <div><dt>Langfuse</dt><dd>Records traces so operators can inspect the stages of a request.</dd></div>
+      </dl>
+      <p class="platform">The application services were deployed on virtual machines with Docker Compose.</p>
+    </section>
+
+    <section class="walkthrough" aria-labelledby="example-title">
+      <div>
+        <h2 id="example-title">Follow an example request</h2>
+        <p>A document assistant receives the fictional question, “How do I request access to a shared workspace?”</p>
+        <p class="fineprint">Illustrative trace with sample data.</p>
+      </div>
+      <ol class="trace">
+        <li><details open><summary>Retrieve relevant context</summary><p>The retrieval step finds an excerpt in the sample <em>Workspace Access Guide</em>.</p></details></li>
+        <li><details><summary>Call a self-hosted model</summary><p>The application sends the prompt and the excerpt through the model gateway. The model generates an answer using the supplied context.</p></details></li>
+        <li><details><summary>Return the answer and inspect the trace</summary><p>The assistant can point to the source excerpt. An operator can inspect retrieval and generation to see where a slow or incorrect answer originated.</p></details></li>
+      </ol>
+    </section>
+
+    <section class="contribution" aria-labelledby="contribution-title">
+      <h2 id="contribution-title">My contribution</h2>
+      <p>I helped build and maintain the internal AI stack on Docker Compose as part of my DevOps and MLOps work. I built and served a customized Cline extension backed by local models and supported the platform used for document-backed assistants and automation.</p>
+      <p class="fineprint">This case study shows the platform at a high level. The implementation and operational details are maintained in the private project.</p>
+    </section>
+    <footer><span>Kaan Baturalp Coşdan</span><a href="https://aliennor.github.io/jobdesk/">Related project: Jobdesk</a></footer>
   </main>
 </body>
 </html>
