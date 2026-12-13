@@ -55,6 +55,11 @@ button { border-radius: .35rem; font-weight: 700; padding: .58rem .82rem; cursor
 .trace ol:empty { display: none; }
 .trace li { padding-left: .22rem; margin: .5rem 0; font-size: .88rem; }
 .trace li span { display: block; color: var(--muted); }
+.guide { margin-top: 1.15rem; }
+.guide summary { color: var(--accent); font-weight: 700; cursor: pointer; }
+.guide ol { padding-left: 1.4rem; margin-block: .6rem; }
+.guide li { padding-left: .1rem; }
+.guide p { max-width: 70ch; color: var(--muted); font-size: .9rem; }
 footer { color: var(--muted); font-size: .86rem; padding-block: 1rem 2rem; }
 :focus-visible { outline: 3px solid #425ed0; outline-offset: 3px; }
 @media (max-width: 690px) {

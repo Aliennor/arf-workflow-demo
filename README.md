@@ -4,6 +4,20 @@ An independent portfolio demonstration of workflow automation patterns from Kaan
 
 **[Open the interactive demo](https://aliennor.github.io/arf-workflow-demo/)**
 
+## What this demonstrates
+
+A service team receives a request and needs enough information to route it to the right person. The demo turns the request into a work order with a service category, dispatch team, and suggested next step. A reviewer can inspect the result before downloading it.
+
+The demo illustrates three design choices relevant to internal AI tools. Validate fields before calling a connector, resume from completed steps after a temporary failure, and keep a person in control of the final output. The public workflow was built from scratch for the portfolio. It illustrates these patterns without depending on the original ARF infrastructure.
+
+### Workflow at a glance
+
+| Stage | What to look for |
+|---|---|
+| Intake and validation | A missing postcode stops the run and explains what to fix. |
+| Service lookup | The sample catalog maps the service category to a dispatch team. A simulated timeout lets you resume from validation. |
+| Draft and review | The work order shows the request, routing decision, and next step. Approval enables the local download. |
+
 ## Walk through the workflow
 
 1. **Complete request.** Run the workflow to check fields, look up a service category, and assemble a draft work order. Review the draft, approve it locally, then download it.
