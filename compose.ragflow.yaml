@@ -1,0 +1,146 @@
+services:
+  ragflow:
+    image: infiniflow/ragflow:v1.1.0@sha256:98de5858713e8194747a555876b4eaceb66af961f21926fe510948bcb325e1fc
+    environment:
+      DOC_ENGINE: elasticsearch
+      DB_TYPE: mysql
+      DEVICE: cpu
+      MYSQL_HOST: ragflow-db
+      MYSQL_USER: ragflow
+      MYSQL_DBNAME: rag_flow
+      MYSQL_PASSWORD: ${ARF_RAGFLOW_DB_PASSWORD:?Run scripts/init.sh first}
+      ES_HOST: ragflow-search
+      ELASTIC_PASSWORD: ${ARF_RAGFLOW_SEARCH_PASSWORD:?Run scripts/init.sh first}
+      MINIO_HOST: ragflow-storage
+      MINIO_USER: ragflow
+      MINIO_PASSWORD: ${ARF_RAGFLOW_STORAGE_PASSWORD:?Run scripts/init.sh first}
+      KVROCKS_HOST: ragflow-cache
+      REDIS_PASSWORD: ${ARF_RAGFLOW_CACHE_PASSWORD:?Run scripts/init.sh first}
+      NATS_HOST: ragflow-queue
+      RAGFLOW_SECRET_KEY: ${ARF_RAGFLOW_SECRET:?Run scripts/init.sh first}
+      ADMIN_DEFAULT_PASSWORD: ${ARF_RAGFLOW_ADMIN_PASSWORD:?Run scripts/init.sh first}
+      REGISTER_ENABLED: "1"
+    ports:
+      - "127.0.0.1:${ARF_RAGFLOW_PORT:-13100}:80"
+    volumes:
+      - ragflow-logs:/ragflow/logs
+    networks: [default, ragflow-backend]
+    depends_on:
+      ragflow-db:
+        condition: service_healthy
+      ragflow-search:
+        condition: service_healthy
+      ragflow-storage:
+        condition: service_healthy
+      ragflow-cache:
+        condition: service_healthy
+      ragflow-queue:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/api/v1/system/healthz"]
+      interval: 5s
+      timeout: 10s
+      retries: 48
+      start_period: 20s
+
+  ragflow-db:
+    image: mysql:8.0.40@sha256:d58ac93387f644e4e040c636b8f50494e78e5afc27ca0a87348b2f577da2b7ff
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-allowed-packet=1073741824
+    environment:
+      MYSQL_DATABASE: rag_flow
+      MYSQL_USER: ragflow
+      MYSQL_PASSWORD: ${ARF_RAGFLOW_DB_PASSWORD:?Run scripts/init.sh first}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    networks: [ragflow-backend]
+    volumes:
+      - ragflow-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u ragflow rag_flow -e 'SELECT 1'"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 15s
+
+  ragflow-search:
+    image: elasticsearch:8.11.3@sha256:58a3a280935d830215802322e9a0373faaacdfd646477aa7e718939c2f29292a
+    environment:
+      discovery.type: single-node
+      node.store.allow_mmap: "false"
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      ELASTIC_PASSWORD: ${ARF_RAGFLOW_SEARCH_PASSWORD:?Run scripts/init.sh first}
+    networks: [ragflow-backend]
+    tmpfs:
+      - /tmp:mode=1777,size=256m
+    volumes:
+      - ragflow-search-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -u \"elastic:$$ELASTIC_PASSWORD\" http://127.0.0.1:9200/_cluster/health"]
+      interval: 5s
+      timeout: 8s
+      retries: 30
+      start_period: 15s
+
+  ragflow-storage:
+    image: pgsty/silo:RELEASE.2026-08-06T00-00-00Z@sha256:29a498b24669cae1fed11c1a2fb2b3d73c68829a0a9c0b14e71b386671d38fac
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: ragflow
+      MINIO_ROOT_PASSWORD: ${ARF_RAGFLOW_STORAGE_PASSWORD:?Run scripts/init.sh first}
+    networks: [ragflow-backend]
+    volumes:
+      - ragflow-storage-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 3s
+      timeout: 5s
+      retries: 25
+
+  ragflow-cache:
+    image: apache/kvrocks:2.16.0@sha256:9e632c317c83c80d92f1c9d22ac6aa9f64d149e1f04ff2af5f15a5768a01c4b7
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        printf 'bind 0.0.0.0\nport 6379\ndir /var/lib/kvrocks\nrequirepass %s\n' "$$REDISCLI_AUTH" > /var/lib/kvrocks/arf.conf
+        exec kvrocks -c /var/lib/kvrocks/arf.conf
+    environment:
+      REDISCLI_AUTH: ${ARF_RAGFLOW_CACHE_PASSWORD:?Run scripts/init.sh first}
+    networks: [ragflow-backend]
+    volumes:
+      - ragflow-cache-data:/var/lib/kvrocks
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 3s
+      timeout: 5s
+      retries: 25
+
+  ragflow-queue:
+    image: nats:2.14.2@sha256:bbfbb6c4cdaeb8a2e3ca57d3de30463a66a6c5181f324f3b680bcf858833d377
+    command: ["-js", "-sd", "/data", "--http_port", "8222"]
+    networks: [ragflow-backend]
+    volumes:
+      - ragflow-queue-data:/data
+    healthcheck:
+      test: ["CMD", "nats-server", "--health-check"]
+      interval: 3s
+      timeout: 5s
+      retries: 25
+
+networks:
+  ragflow-backend:
+    internal: true
+
+volumes:
+  ragflow-logs:
+  ragflow-db-data:
+  ragflow-search-data:
+  ragflow-storage-data:
+  ragflow-cache-data:
+  ragflow-queue-data:

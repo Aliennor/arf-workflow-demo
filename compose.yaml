@@ -1,5 +1,9 @@
 name: arf-reference
 
+include:
+  - compose.ragflow.yaml
+  - compose.langfuse.yaml
+
 services:
   ollama:
     image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
@@ -19,12 +23,18 @@ services:
     environment:
       ARF_GATEWAY_KEY: "${ARF_GATEWAY_KEY:?Run scripts/init.sh first}"
       LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      LANGFUSE_HOST: http://langfuse-web:3000
+      LANGFUSE_PUBLIC_KEY: "${ARF_LANGFUSE_PUBLIC_KEY:?Run scripts/init.sh first}"
+      LANGFUSE_SECRET_KEY: "${ARF_LANGFUSE_SECRET_KEY:?Run scripts/init.sh first}"
+      OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: "false"
     volumes:
       - ./config/litellm.yaml:/app/config.yaml:ro
     ports:
       - "127.0.0.1:${ARF_API_PORT:-14000}:4000"
     depends_on:
       ollama:
+        condition: service_healthy
+      langfuse-web:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=3).close()"]

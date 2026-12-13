@@ -1,0 +1,142 @@
+x-langfuse-environment: &langfuse-environment
+  NEXTAUTH_URL: http://127.0.0.1:${ARF_LANGFUSE_PORT:-13200}
+  DATABASE_URL: postgresql://langfuse:${ARF_LANGFUSE_DB_PASSWORD:?Run scripts/init.sh first}@langfuse-db:5432/langfuse
+  SALT: ${ARF_LANGFUSE_SALT:?Run scripts/init.sh first}
+  ENCRYPTION_KEY: ${ARF_LANGFUSE_ENCRYPTION_KEY:?Run scripts/init.sh first}
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+  CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+  CLICKHOUSE_USER: langfuse
+  CLICKHOUSE_PASSWORD: ${ARF_LANGFUSE_CLICKHOUSE_PASSWORD:?Run scripts/init.sh first}
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_HOST: langfuse-cache
+  REDIS_AUTH: ${ARF_LANGFUSE_CACHE_PASSWORD:?Run scripts/init.sh first}
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${ARF_LANGFUSE_STORAGE_PASSWORD:?Run scripts/init.sh first}
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-storage:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${ARF_LANGFUSE_STORAGE_PASSWORD:?Run scripts/init.sh first}
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://127.0.0.1:${ARF_LANGFUSE_STORAGE_PORT:-13290}
+  LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT: http://langfuse-storage:9000
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+
+services:
+  langfuse-web:
+    image: docker.langfuse.com/langfuse/langfuse:4.97.0@sha256:ed03010e8828b168dea6d14bad61550053f6ed7f60cf5e8e6bed87346bb20e9e
+    environment:
+      <<: *langfuse-environment
+      NEXTAUTH_SECRET: ${ARF_LANGFUSE_SESSION_SECRET:?Run scripts/init.sh first}
+      AUTH_DISABLE_SIGNUP: "true"
+      LANGFUSE_INIT_ORG_ID: arf
+      LANGFUSE_INIT_ORG_NAME: ARF
+      LANGFUSE_INIT_PROJECT_ID: arf-reference
+      LANGFUSE_INIT_PROJECT_NAME: ARF Reference
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${ARF_LANGFUSE_PUBLIC_KEY:?Run scripts/init.sh first}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${ARF_LANGFUSE_SECRET_KEY:?Run scripts/init.sh first}
+      LANGFUSE_INIT_USER_EMAIL: arf@example.test
+      LANGFUSE_INIT_USER_NAME: ARF Local
+      LANGFUSE_INIT_USER_PASSWORD: ${ARF_LANGFUSE_USER_PASSWORD:?Run scripts/init.sh first}
+    ports:
+      - "127.0.0.1:${ARF_LANGFUSE_PORT:-13200}:3000"
+    networks: [default, langfuse-backend]
+    depends_on: &langfuse-services
+      langfuse-db:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-cache:
+        condition: service_healthy
+      langfuse-storage:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/public/health"]
+      interval: 5s
+      timeout: 6s
+      retries: 48
+      start_period: 20s
+
+  langfuse-worker:
+    image: docker.langfuse.com/langfuse/langfuse-worker:4.97.0@sha256:4082c3b1e6af8b90c26cadf6315bab8d175fec28eb02b2240f86627a1eab968c
+    environment: *langfuse-environment
+    networks: [langfuse-backend]
+    depends_on: *langfuse-services
+
+  langfuse-db:
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    environment:
+      POSTGRES_DB: langfuse
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${ARF_LANGFUSE_DB_PASSWORD:?Run scripts/init.sh first}
+    networks: [langfuse-backend]
+    volumes:
+      - langfuse-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "langfuse", "-d", "langfuse"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:26.3.62.3@sha256:de3e47c64078aa196dae2349e048fc98ba81947f651f5c20e06e46baea8ae40a
+    user: "101:101"
+    environment:
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${ARF_LANGFUSE_CLICKHOUSE_PASSWORD:?Run scripts/init.sh first}
+    networks: [langfuse-backend]
+    volumes:
+      - langfuse-clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8123/ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  langfuse-cache:
+    image: redis:7@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - exec docker-entrypoint.sh redis-server --requirepass "$$REDISCLI_AUTH" --maxmemory-policy noeviction
+    environment:
+      REDISCLI_AUTH: ${ARF_LANGFUSE_CACHE_PASSWORD:?Run scripts/init.sh first}
+    networks: [langfuse-backend]
+    volumes:
+      - langfuse-cache-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  langfuse-storage:
+    image: pgsty/silo:RELEASE.2026-08-06T00-00-00Z@sha256:29a498b24669cae1fed11c1a2fb2b3d73c68829a0a9c0b14e71b386671d38fac
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - mkdir -p /data/langfuse && exec silo server /data
+    environment:
+      MINIO_ROOT_USER: langfuse
+      MINIO_ROOT_PASSWORD: ${ARF_LANGFUSE_STORAGE_PASSWORD:?Run scripts/init.sh first}
+    networks: [langfuse-backend]
+    ports:
+      - "127.0.0.1:${ARF_LANGFUSE_STORAGE_PORT:-13290}:9000"
+    volumes:
+      - langfuse-storage-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+networks:
+  langfuse-backend:
+    internal: true
+
+volumes:
+  langfuse-db-data:
+  langfuse-clickhouse-data:
+  langfuse-cache-data:
+  langfuse-storage-data:
