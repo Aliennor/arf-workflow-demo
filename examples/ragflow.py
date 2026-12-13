@@ -78,7 +78,8 @@ class Ragflow:
             "name": f"ARF demo {uuid4().hex[:12]}",
             "embedding_model": embedding_model,
             "permission": "me",
-            "parser_id": "naive",
+            "parse_type": 1,  # RAGFlow's built-in parser mode
+            "parser_id": "general",
         })
         dataset_id = dataset["id"]
         dataset_path = f"/datasets/{dataset_id}"
@@ -112,7 +113,10 @@ class Ragflow:
 
             question = "Which service should I use to request shared workspace access?"
             retrieved = self.call("/retrieval", {
-                "dataset_ids": [dataset_id], "question": question, "similarity_threshold": 0.0,
+                "dataset_ids": [dataset_id],
+                "question": question,
+                "similarity_threshold": 0.0,
+                "vector_similarity_weight": 1.0,
             })
             excerpts = "\n".join(chunk["content"] for chunk in retrieved["chunks"])
             if "service catalog" not in excerpts:
