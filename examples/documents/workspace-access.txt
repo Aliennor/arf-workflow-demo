@@ -1,0 +1,4 @@
+Workspace access
+For the fictional Acme Lab, request shared workspace access using the internal
+service catalog. Include the workspace name, the required permission level,
+and the reason for access. The workspace owner reviews the request.

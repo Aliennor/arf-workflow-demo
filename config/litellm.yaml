@@ -1,0 +1,11 @@
+model_list:
+  - model_name: arf-local
+    litellm_params:
+      model: ollama_chat/qwen2.5:0.5b
+      api_base: http://ollama:11434
+general_settings:
+  master_key: os.environ/ARF_GATEWAY_KEY
+  disable_spend_logs: true
+litellm_settings:
+  request_timeout: 120
+  num_retries: 0

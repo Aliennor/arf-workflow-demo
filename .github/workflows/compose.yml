@@ -1,0 +1,23 @@
+name: Reference stack
+on:
+  pull_request:
+  push:
+    paths-ignore:
+      - "docs/**"
+      - "diagrams/**"
+      - "README.md"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/init.sh && docker compose --profile automation config --quiet
+      - run: ./scripts/load-model.sh
+      - run: docker compose up -d --wait gateway && python3 examples/smoke.py
+      - run: python3 examples/ask.py --rag "How do I request access to a shared workspace?"
+      - if: always()
+        run: docker compose down -v

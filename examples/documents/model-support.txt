@@ -1,0 +1,4 @@
+Model request support
+If a model request times out, record the time, the selected model, and the
+request ID. Check whether the inference endpoint is healthy, and provide those
+details when asking the platform team for help.
