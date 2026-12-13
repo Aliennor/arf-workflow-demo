@@ -26,9 +26,9 @@ jobs:
       - run: python3 examples/ragflow.py --demo
       - name: Check chat and automation readiness
         run: |
-          docker compose --profile automation up -d --wait
-          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 4 --max-time 5 http://127.0.0.1:13000/health
-          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 4 --max-time 5 http://127.0.0.1:15678/healthz/readiness
+          docker compose --profile automation up -d --wait --wait-timeout 180 automation
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 5 http://127.0.0.1:13000/health
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 5 http://127.0.0.1:15678/healthz/readiness
       - if: failure()
         run: |
           docker compose --profile automation ps --all
