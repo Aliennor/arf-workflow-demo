@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ARF Workflow Demo</title>
+  <meta name="description" content="An interactive portfolio demo of a reviewable service request workflow.">
+  <link rel="stylesheet" href="style.css">
+  <script src="workflow.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame masthead-content">
+      <a class="brand" href="./">ARF <span>Workflow Demo</span></a>
+      <nav aria-label="Project links"><a href="https://github.com/Aliennor/arf-workflow-demo">Source</a><a href="https://aliennor.github.io/jobdesk/">Jobdesk</a></nav>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="intro">
+      <h1>From service request<br>to reviewed work order.</h1>
+      <p>Run a fictional building-services request through intake checks, a service catalog, and human review.</p>
+    </div>
+    <div class="workspace">
+      <form class="intake" id="intake">
+        <h2>Service request</h2>
+        <label for="scenario">Sample scenario</label>
+        <select id="scenario">
+          <option value="complete">Complete request</option>
+          <option value="missing">Missing postcode</option>
+          <option value="interrupt">Connector interruption</option>
+        </select>
+        <label for="requester">Requester or site</label>
+        <input id="requester" name="requester" maxlength="100">
+        <div class="fields">
+          <div>
+            <label for="postcode">Postcode</label>
+            <input id="postcode" name="postcode" inputmode="numeric" maxlength="5">
+          </div>
+          <div>
+            <label for="category">Service category</label>
+            <select id="category" name="category">
+              <option>Heating and hot water</option>
+              <option>Electrical maintenance</option>
+            </select>
+          </div>
+        </div>
+        <label for="issue">What needs attention?</label>
+        <textarea id="issue" name="issue" rows="3" maxlength="600"></textarea>
+        <button type="submit" class="primary">Run workflow</button>
+      </form>
+      <section class="review" aria-labelledby="review-heading">
+        <div class="review-heading"><h2 id="review-heading">Work order</h2><span id="status" role="status">Ready to run</span></div>
+        <p id="message">Run the sample to see the service assignment and draft.</p>
+        <article class="draft" id="draft" hidden>
+          <h3 id="service"></h3>
+          <dl><div><dt>Site</dt><dd id="site"></dd></div><div><dt>Assign to</dt><dd id="team"></dd></div></dl>
+          <p id="problem"></p>
+          <p id="next"></p>
+        </article>
+        <div class="actions">
+          <button type="button" class="secondary" id="resume" hidden>Resume from checkpoint</button>
+          <button type="button" class="primary" id="approve" hidden>Approve draft</button>
+          <button type="button" class="secondary" id="download" hidden>Download work order</button>
+        </div>
+        <section class="trace" aria-labelledby="trace-heading">
+          <h3 id="trace-heading">Run trace</h3>
+          <p id="trace-empty">Activity will appear here after you run the workflow.</p>
+          <ol id="steps"></ol>
+        </section>
+      </section>
+    </div>
+    <footer>Portfolio demo by Kaan Baturalp Coşdan. Uses fictional data and deterministic rules.</footer>
+  </main>
+</body>
+</html>
