@@ -6,33 +6,39 @@ ARF brings local model serving, a shared inference gateway, document-backed assi
 
 ## Run the public reference stack
 
-Prerequisites are Docker with Compose, OpenSSL, and Python 3 for the command-line examples. Image and model downloads require internet access. The service ports bind to loopback, and the demonstration uses a small model suitable for testing the stack on a CPU.
+Use Docker Engine 24 or newer with Docker Compose 2.26.1 or newer on Linux x86-64 or ARM64, including Docker Desktop. OpenSSL generates the local credentials, and the command-line examples use Python 3. Plan for at least 4 CPU cores, 16 GB of RAM available to Docker, and 50 GB of free disk space for the images, models, and data. The first run downloads images and models. [RAGFlow system requirements](https://ragflow.io/docs/v1.1.0/)
 
 ```sh
 ./scripts/init.sh
 ./scripts/load-model.sh
-docker compose up -d --wait
+docker compose up -d --wait --wait-timeout 480
 python3 examples/smoke.py
 ```
 
-Open [Open WebUI on port 13000](http://127.0.0.1:13000), create your local administrator account, and choose **arf-local**. The first generation can take longer while Ollama loads the model. The setup script generates local secrets in the ignored `.env` file. Keep that file for repeat runs so existing sessions and credentials continue to work.
+The default startup brings up RAGFlow for document indexing and retrieval, Langfuse for gateway traces, and Open WebUI for chat. The setup script generates credentials in the ignored `.env` file and adds missing values when upgrading an existing checkout. Keep that file for repeat runs and keep the ports on loopback.
+
+- Open **Open WebUI**, create a local account, and select **arf-local**.
+- Open **RAGFlow** and sign in as `arf@example.test` with `ARF_RAGFLOW_USER_PASSWORD` from `.env`. The startup job sets up the local chat and embedding models. Create a dataset with **arf-embed**, upload and parse a document, then create a chat using the dataset. [RAGFlow tutorial](https://ragflow.io/docs/v1.1.0/)
+- Open **Langfuse** and sign in as `arf@example.test` with `ARF_LANGFUSE_USER_PASSWORD` from `.env`. The **ARF Reference** project receives LiteLLM traces with model and timing metadata. Prompt and response capture defaults to off. [Langfuse initialization](https://langfuse.com/self-hosting/administration/headless-initialization) · [LiteLLM tracing](https://docs.litellm.ai/docs/observability/langfuse_otel_integration)
 
 ### Try a request
 
 ```sh
 python3 examples/ask.py "Explain why it is useful to host a model locally."
-python3 examples/ask.py --rag "How do I request access to a shared workspace?"
+python3 examples/ragflow.py --demo
 ```
 
-The retrieval example ranks the fictional text files by keyword overlap and prints the sources it sent to the model. It illustrates the request path with a small sample corpus. The small default model is chosen for setup speed.
+The RAGFlow demo creates a temporary dataset, indexes the fictional Workspace Access Guide using local embeddings, retrieves the relevant chunk, and asks the local chat model to answer from it. It then removes the demo dataset. The lightweight keyword example is also available with `examples/ask.py --rag`.
 
 ### Service map
 
 | Service | Address | Role |
 |---|---|---|
-| Open WebUI | `http://127.0.0.1:13000` | Browser chat |
+| Open WebUI | [127.0.0.1:13000](http://127.0.0.1:13000) | Browser chat |
+| RAGFlow | [127.0.0.1:13100](http://127.0.0.1:13100) | Document ingestion, indexing, retrieval, and chat |
+| Langfuse | [127.0.0.1:13200](http://127.0.0.1:13200) | Traces for gateway calls |
 | LiteLLM | `http://127.0.0.1:14000/v1` | OpenAI-compatible gateway for clients |
-| Ollama | `http://ollama:11434` inside Compose | Local inference with Qwen2.5 0.5B |
+| Ollama | `http://ollama:11434` inside Compose | Qwen2.5 0.5B chat and Nomic text embeddings |
 | n8n | `http://127.0.0.1:15678` with the automation profile | Workflow editor |
 
 Set the `ARF_*` port values in `.env` before starting if you need different host ports. The service-to-service addresses stay the same.
@@ -41,8 +47,6 @@ Set the `ARF_*` port values in `.env` before starting if you need different host
 
 - **n8n.** Start it with `docker compose --profile automation up -d`. An HTTP Request node inside n8n can POST to `http://gateway:4000/v1/chat/completions`, using a Header Auth credential with the generated gateway key and model `arf-local`. Use the same JSON fields shown in [the Python example](examples/ask.py). [n8n deployment guide](https://docs.n8n.io/deploy/host-n8n/install-options/install-using-docker-compose.md)
 - **Cline.** Use an OpenAI-compatible provider with the gateway URL above and a local key. Choose a tool-capable model for coding sessions. The default `arf-local` alias is intended for the chat and retrieval smoke tests. [Cline provider docs](https://docs.cline.bot/provider-config/openai-compatible)
-- **RAGFlow.** The original platform used RAGFlow for document-backed assistants. For document ingestion and indexing, start a separate RAGFlow deployment and configure a model URL reachable from that deployment. A service name such as `gateway` is scoped to the current Compose network. [RAGFlow deployment and configuration](https://ragflow.net/docs/configurations)
-- **Langfuse.** The original platform used Langfuse for tracing. Run Langfuse separately and configure the LiteLLM OpenTelemetry integration with your self-hosted endpoint and project keys. The base Compose stack leaves trace export disabled. [Langfuse deployment](https://langfuse.com/self-hosting/deployment/docker-compose) · [LiteLLM tracing integration](https://docs.litellm.ai/docs/observability/langfuse_otel_integration)
 
 ## How this relates to the original platform
 
@@ -53,9 +57,10 @@ This repo provides a working reference implementation with original configuratio
 ```sh
 docker compose config --quiet
 python3 examples/smoke.py
+python3 examples/ragflow.py --demo
 docker compose --profile automation down
 ```
 
-The smoke check verifies that an anonymous request is denied, the gateway lists the model alias with a valid key, and the local model returns a response. The stop command preserves model and application volumes.
+The smoke check verifies authentication, model discovery, local inference, and trace delivery to Langfuse. The retrieval demo verifies that RAGFlow can index and retrieve an actual document. The stop command preserves the models, datasets, and traces in Docker volumes.
 
 [Related project: Jobdesk](https://aliennor.github.io/jobdesk/)

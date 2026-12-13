@@ -27,21 +27,33 @@ flowchart LR
 ```mermaid
 flowchart LR
     PY[Python examples]
-    CLIENT[Browser or Cline]
+    BROWSER[Browser]
+    IDE[Cline]
     subgraph COMPOSE[Local Docker Compose project]
         WEB[Open WebUI]
+        RAG[RAGFlow]
+        RAGDATA[(Elasticsearch, MySQL, S3, Kvrocks, NATS)]
+        TRACE[Langfuse web and worker]
+        TRACEDATA[(ClickHouse, PostgreSQL, S3, Redis)]
         N8N[n8n automation profile]
         GW[LiteLLM gateway]
-        RUN[Ollama inference]
+        RUN[Ollama chat and embeddings]
         VOL[(Model volume)]
         WEB --> GW
+        RAG --> GW
+        RAG --> RAGDATA
         N8N --> GW
         GW --> RUN
+        GW -. local OTLP traces .-> TRACE
+        TRACE --> TRACEDATA
         RUN --- VOL
     end
-    CLIENT --> WEB
-    CLIENT --> GW
+    BROWSER --> WEB
+    BROWSER --> RAG
+    BROWSER --> TRACE
+    IDE --> GW
+    PY --> RAG
     PY --> GW
 ```
 
-The Python example performs a small keyword lookup before calling the gateway. The reference deployment has an optional n8n profile. For a full document processing or observability stack, see the linked RAGFlow and Langfuse deployments in the [README](../README.md#extensions).
+RAGFlow uses the gateway for chat and embeddings. LiteLLM sends OpenTelemetry observations to the local Langfuse project. The default stack starts both services and their databases. The [README](../README.md) lists the available entry points and the optional n8n profile.

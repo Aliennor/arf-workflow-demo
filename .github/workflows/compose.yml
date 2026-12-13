@@ -23,7 +23,7 @@ jobs:
       - run: ./scripts/load-model.sh
       - run: docker compose up -d --wait --wait-timeout 480
       - run: python3 examples/smoke.py
-      - run: python3 examples/ask.py --rag "How do I request access to a shared workspace?"
+      - run: python3 examples/ragflow.py --demo
       - name: Check chat and automation readiness
         run: |
           docker compose --profile automation up -d --wait

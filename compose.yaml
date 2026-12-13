@@ -18,7 +18,7 @@ services:
       retries: 20
 
   gateway:
-    image: ghcr.io/berriai/litellm:v1.113.4@sha256:81d3e9bd0f7f2009b8da0fcf2c047f8b83b1dabbd040e62db613cb43ea597bed
+    image: &gateway-image ghcr.io/berriai/litellm:v1.113.4@sha256:81d3e9bd0f7f2009b8da0fcf2c047f8b83b1dabbd040e62db613cb43ea597bed
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     environment:
       ARF_GATEWAY_KEY: "${ARF_GATEWAY_KEY:?Run scripts/init.sh first}"
@@ -26,6 +26,7 @@ services:
       LANGFUSE_HOST: http://langfuse-web:3000
       LANGFUSE_PUBLIC_KEY: "${ARF_LANGFUSE_PUBLIC_KEY:?Run scripts/init.sh first}"
       LANGFUSE_SECRET_KEY: "${ARF_LANGFUSE_SECRET_KEY:?Run scripts/init.sh first}"
+      LITELLM_OTEL_V2: "true"
       OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: "false"
     volumes:
       - ./config/litellm.yaml:/app/config.yaml:ro
@@ -41,6 +42,20 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+
+  ragflow-bootstrap:
+    image: *gateway-image
+    entrypoint: ["python3", "-B", "/arf/examples/ragflow.py", "--compose"]
+    environment:
+      ARF_GATEWAY_KEY: "${ARF_GATEWAY_KEY:?Run scripts/init.sh first}"
+      ARF_RAGFLOW_USER_PASSWORD: "${ARF_RAGFLOW_USER_PASSWORD:?Run scripts/init.sh first}"
+    volumes:
+      - ./examples:/arf/examples:ro
+    depends_on:
+      ragflow:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
 
   chat:
     image: ghcr.io/open-webui/open-webui:v0.14.0-slim@sha256:a1f53f3eef2c36ea9881940691eeed6a99fea48288485b78a8d3eba860814a1e
@@ -59,6 +74,8 @@ services:
     depends_on:
       gateway:
         condition: service_healthy
+      ragflow-bootstrap:
+        condition: service_completed_successfully
 
   automation:
     profiles: [automation]

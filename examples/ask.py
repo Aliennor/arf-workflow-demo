@@ -19,31 +19,35 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def settings():
+def setting(name, default=None):
     path = ROOT / ".env"
     options = dict(
         line.strip().split("=", 1)
         for line in path.read_text().splitlines()
         if line.strip() and not line.lstrip().startswith("#") and "=" in line
     ) if path.is_file() else {}
-    key = os.getenv("ARF_GATEWAY_KEY") or options.get("ARF_GATEWAY_KEY")
-    port = os.getenv("ARF_API_PORT") or options.get("ARF_API_PORT", "14000")
-    if not key:
-        raise ValueError("Run scripts/init.sh to generate the gateway key.")
-    return key, int(port)
+    value = os.getenv(name) or options.get(name) or default
+    if value is None:
+        raise ValueError(f"{name} is missing. Run scripts/init.sh.")
+    return value
+
+
+def request_json(url, data=None, *, headers=None, method=None, timeout=130):
+    headers = dict(headers or {})
+    payload = data
+    if data is not None and not isinstance(data, bytes):
+        payload = json.dumps(data).encode()
+        headers["Content-Type"] = "application/json"
+    request = Request(url, data=payload, headers=headers, method=method)
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    with opener.open(request, timeout=timeout) as response:
+        return json.load(response), response.headers
 
 
 def gateway(path, data=None, *, authenticate=True):
-    key, port = settings()
-    headers = {"Authorization": f"Bearer {key}"} if authenticate else {}
-    payload = None
-    if data is not None:
-        payload = json.dumps(data).encode()
-        headers["Content-Type"] = "application/json"
-    request = Request(f"http://127.0.0.1:{port}/v1/{path}", data=payload, headers=headers)
-    opener = build_opener(ProxyHandler({}), NoRedirect())
-    with opener.open(request, timeout=130) as response:
-        return json.load(response)
+    port = int(setting("ARF_API_PORT", "14000"))
+    headers = {"Authorization": "Bearer " + setting("ARF_GATEWAY_KEY")} if authenticate else {}
+    return request_json(f"http://127.0.0.1:{port}/v1/{path}", data, headers=headers)[0]
 
 
 def terms(text):
