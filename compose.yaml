@@ -63,6 +63,7 @@ services:
       OPENAI_API_BASE_URL: http://gateway:4000/v1
       OPENAI_API_KEY: "${ARF_GATEWAY_KEY:?Run scripts/init.sh first}"
       ENABLE_OLLAMA_API: "False"
+      DEFAULT_MODELS: arf-local
       WEBUI_SECRET_KEY: "${ARF_WEBUI_SECRET:?Run scripts/init.sh first}"
       WEBUI_NAME: ARF Reference
       ANONYMIZED_TELEMETRY: "False"

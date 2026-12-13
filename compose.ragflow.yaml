@@ -122,13 +122,13 @@ services:
       retries: 25
 
   ragflow-queue:
-    image: nats:2.14.2@sha256:bbfbb6c4cdaeb8a2e3ca57d3de30463a66a6c5181f324f3b680bcf858833d377
+    image: nats:2.14.2-alpine@sha256:952d157e28d5394a211229bd57a7b37ff9f184e58e2c8486a08fa909fd254e32
     command: ["-js", "-sd", "/data", "--http_port", "8222"]
     networks: [ragflow-backend]
     volumes:
       - ragflow-queue-data:/data
     healthcheck:
-      test: ["CMD", "nats-server", "--health-check"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
       interval: 3s
       timeout: 5s
       retries: 25

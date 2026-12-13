@@ -30,6 +30,7 @@ services:
     image: docker.langfuse.com/langfuse/langfuse:4.97.0@sha256:ed03010e8828b168dea6d14bad61550053f6ed7f60cf5e8e6bed87346bb20e9e
     environment:
       <<: *langfuse-environment
+      HOSTNAME: 0.0.0.0
       NEXTAUTH_SECRET: ${ARF_LANGFUSE_SESSION_SECRET:?Run scripts/init.sh first}
       AUTH_DISABLE_SIGNUP: "true"
       LANGFUSE_INIT_ORG_ID: arf

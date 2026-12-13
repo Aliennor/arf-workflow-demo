@@ -99,11 +99,13 @@ class Ragflow:
                 raise RagflowError("RAGFlow did not schedule the sample document for ingestion.")
             deadline = time.monotonic() + 180
             while time.monotonic() < deadline:
-                docs = self.call(f"{dataset_path}/documents")
-                if any(doc.get("chunk_count", 0) > 0 for doc in docs):
+                result = self.call(f"{dataset_path}/documents?id={document_id}")
+                record = result["docs"][0]
+                status = record["ingestion_status"]
+                if status == "COMPLETED" and record["chunk_count"] > 0:
                     break
-                if any(doc.get("ingestion_status") in {"FAIL", "FAILED"} for doc in docs):
-                    raise RagflowError("RAGFlow failed to ingest the sample document.")
+                if status in {"FAILED", "STOPPED"}:
+                    raise RagflowError(f"RAGFlow ingestion ended with status {status}.")
                 time.sleep(3)
             else:
                 raise RagflowError("Timed out waiting for RAGFlow to index the sample document.")
